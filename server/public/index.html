@@ -16,6 +16,7 @@
     </div>
     <div class="model-row">
       <select id="modelSelect"></select>
+      <button id="connectChatGPT" title="Entrar com a assinatura do ChatGPT">ChatGPT</button>
       <select id="qualitySelect" title="Resolução enviada à IA">
         <option value="1024">Rápido · 1024 px</option>
         <option value="1600" selected>Equilibrado · 1600 px</option>
@@ -27,14 +28,23 @@
 
   <main>
     <div class="memory-bar">
-      <span id="memoryCount">Memória ativa · 0 análises</span>
-      <button id="clearMemory" disabled title="Apagar definitivamente o contexto lembrado pela IA">Esquecer tudo</button>
+      <span id="memoryCount">Histórico salvo · 0 análises</span>
+      <button id="clearMemory" disabled title="Apagar definitivamente as fotos, prompts e respostas salvos">Apagar histórico</button>
     </div>
     <div id="lastPreview" class="last-preview hidden">
       <img id="lastPreviewImg" alt="Prévia da última captura" role="button" tabindex="0"
         title="Toque para copiar a imagem" />
     </div>
     <textarea id="promptInput" placeholder="O que a IA deve fazer com a imagem?" rows="2"></textarea>
+    <div class="sequence-panel">
+      <span id="sequenceStatus">Sequência vazia</span>
+      <div id="sequencePages"></div>
+      <div class="action-row">
+        <button id="addPageBtn" type="button">＋ Adicionar página</button>
+        <button id="analyzeSequenceBtn" type="button" disabled>Analisar sequência</button>
+        <button id="discardSequenceBtn" type="button" disabled>Descartar</button>
+      </div>
+    </div>
     <div class="action-row">
       <button id="captureBtn">📸 Capturar</button>
       <button id="stopBtn" disabled title="Parar a análise em andamento">⏹ Parar</button>
@@ -57,6 +67,7 @@
   <script src="vendor/dompurify.min.js"></script>
   <script src="vendor/katex.min.js"></script>
   <script src="vendor/marked-katex.min.js"></script>
+  <script src="history-utils.js"></script>
   <script src="pageB.js"></script>
 </body>
 </html>

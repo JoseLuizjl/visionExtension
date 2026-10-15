@@ -7,6 +7,7 @@ npm-debug.log*
 server/.token
 # Histórico textual persistente das análises (pode conter dados sensíveis).
 server/.vision-memory.json
+server/.vision-history/
 
 # Variáveis de ambiente locais
 .env

@@ -103,11 +103,14 @@ app.whenReady().then(() => {
   const okY = globalShortcut.register('CommandOrControl+Shift+Y', () => {
     if (win) win.webContents.send('scroll-up');
   });
+  const okH = globalShortcut.register('CommandOrControl+Shift+H', () => {
+    if (win) win.webContents.send('trigger-sequence-add');
+  });
   const okG = globalShortcut.register('CommandOrControl+Shift+G', () => {
-    if (win) win.webContents.send('trigger-capture');
+    if (win) win.webContents.send('trigger-sequence-analyze');
   });
 
-  if (!okM || !okO || !okY || !okG) {
+  if (!okM || !okO || !okY || !okH || !okG) {
     console.warn('Aviso: algum atalho global não pôde ser registrado (outro app já está usando essa combinação?)');
   }
 });

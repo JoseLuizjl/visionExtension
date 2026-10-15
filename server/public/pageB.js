@@ -16,6 +16,7 @@
   const modelSelect = document.getElementById('modelSelect');
   const qualitySelect = document.getElementById('qualitySelect');
   const refreshModels = document.getElementById('refreshModels');
+  const connectChatGPT = document.getElementById('connectChatGPT');
   const promptInput = document.getElementById('promptInput');
   const captureBtn = document.getElementById('captureBtn');
   const stopBtn = document.getElementById('stopBtn');
@@ -28,6 +29,11 @@
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightboxImg');
   const toast = document.getElementById('toast');
+  const addPageBtn = document.getElementById('addPageBtn');
+  const analyzeSequenceBtn = document.getElementById('analyzeSequenceBtn');
+  const discardSequenceBtn = document.getElementById('discardSequenceBtn');
+  const sequenceStatus = document.getElementById('sequenceStatus');
+  const sequencePages = document.getElementById('sequencePages');
 
   const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
   let ws;
@@ -35,6 +41,8 @@
   const cards = new Map(); // id -> card element
   let activeId = null; // id do card que está "Analisando…" agora — é o que o botão Parar afeta
   let toastTimer = null;
+  let sequenceId = null;
+  let sequencePageCount = 0;
 
   function updateStopButton() {
     stopBtn.disabled = !activeId;
@@ -42,7 +50,7 @@
 
   function updateMemoryStatus(count) {
     const total = Number(count) || 0;
-    memoryCount.textContent = `Memória ativa · ${total} ${total === 1 ? 'análise' : 'análises'}`;
+    memoryCount.textContent = `Histórico salvo · ${total} ${total === 1 ? 'análise' : 'análises'}`;
     clearMemory.disabled = total === 0;
   }
 
@@ -108,16 +116,18 @@
     if (msg.type === 'source-status') {
       sourceConnected = msg.connected;
       setConn(ws.readyState === WebSocket.OPEN);
-    } else if (msg.type === 'memory-status') {
+    } else if (msg.type === 'history-status') {
       updateMemoryStatus(msg.count);
     } else if (msg.type === 'preview') {
       onPreview(msg.id, msg.image);
+    } else if (msg.type === 'sequence-updated') {
+      onSequenceUpdated(msg);
     } else if (msg.type === 'queued') {
       onQueued(msg.id, msg.position, msg.total);
     } else if (msg.type === 'analyzing') {
       onAnalyzing(msg.id);
     } else if (msg.type === 'retry') {
-      onRetry(msg.id, msg.nextAttempt, msg.maxAttempts, msg.delayMs);
+      onRetry(msg.id, msg.nextAttempt, msg.maxAttempts, msg.delayMs, msg.message);
     } else if (msg.type === 'token') {
       onToken(msg.id, msg.text);
     } else if (msg.type === 'done') {
@@ -130,6 +140,8 @@
   }
 
   async function loadModels() {
+    const savedModel = localStorage.getItem('preferred_model');
+    const selectedModel = modelSelect.value || savedModel;
     modelSelect.innerHTML = '<option>carregando…</option>';
     try {
       const res = await fetch(`/api/models?token=${encodeURIComponent(token)}`);
@@ -140,16 +152,95 @@
         modelSelect.innerHTML = '<option value="">nenhum modelo encontrado</option>';
         return;
       }
-      models.sort((a, b) => Number(b.isVision) - Number(a.isVision) || a.name.localeCompare(b.name));
+      // Prioridade de ordenação:
+      // 1. Visão local (não é nuvem)
+      // 2. Visão em nuvem (:cloud)
+      // 3. Modelos sem visão
+      models.sort((a, b) => {
+        const scoreA = (a.isVision ? 2 : 0) + (a.isVision && !a.isCloud ? 1 : 0);
+        const scoreB = (b.isVision ? 2 : 0) + (b.isVision && !b.isCloud ? 1 : 0);
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return a.name.localeCompare(b.name);
+      });
+
       modelSelect.innerHTML = '';
+      let hasSelected = false;
       for (const m of models) {
         const opt = document.createElement('option');
         opt.value = m.name;
-        opt.textContent = m.isVision ? `${m.name} (visão)` : m.name;
+        if (m.name === selectedModel) {
+          opt.selected = true;
+          hasSelected = true;
+        }
+        if (m.label) {
+          opt.textContent = m.label;
+        } else if (m.isVision) {
+          opt.textContent = m.isCloud ? `${m.name} (visão nuvem)` : `${m.name} (visão local)`;
+        } else {
+          opt.textContent = m.isCloud ? `${m.name} (nuvem)` : m.name;
+        }
         modelSelect.appendChild(opt);
+      }
+
+      if (!hasSelected && modelSelect.options.length > 0) {
+        modelSelect.options[0].selected = true;
+      }
+      if (modelSelect.value) {
+        localStorage.setItem('preferred_model', modelSelect.value);
       }
     } catch (err) {
       modelSelect.innerHTML = '<option value="">erro ao carregar modelos</option>';
+    }
+  }
+
+  async function loadChatGPTStatus() {
+    try {
+      const res = await fetch(`/api/openai/status?token=${encodeURIComponent(token)}`);
+      const status = await res.json();
+      if (!status.installed) {
+        connectChatGPT.textContent = 'Codex ausente';
+        connectChatGPT.disabled = true;
+      } else if (status.authenticated) {
+        connectChatGPT.textContent = 'ChatGPT conectado';
+        connectChatGPT.disabled = false;
+      } else if (status.loginInProgress) {
+        connectChatGPT.textContent = 'Conclua no navegador';
+        connectChatGPT.disabled = true;
+      } else {
+        connectChatGPT.textContent = 'Entrar ChatGPT';
+        connectChatGPT.disabled = false;
+      }
+      return status;
+    } catch {
+      connectChatGPT.textContent = 'ChatGPT indisponível';
+      connectChatGPT.disabled = true;
+      return null;
+    }
+  }
+
+  async function connectWithChatGPT() {
+    connectChatGPT.disabled = true;
+    try {
+      const res = await fetch(`/api/openai/login?token=${encodeURIComponent(token)}`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível iniciar o login.');
+      if (data.alreadyConnected) return showToast('ChatGPT já está conectado.');
+      showToast('Conclua o login do ChatGPT no navegador.');
+      const startedAt = Date.now();
+      const poll = setInterval(async () => {
+        const status = await loadChatGPTStatus();
+        if (status?.authenticated) {
+          clearInterval(poll);
+          showToast('ChatGPT conectado. Modelos atualizados.');
+          loadModels();
+        } else if (Date.now() - startedAt > 180_000) {
+          clearInterval(poll);
+          loadChatGPTStatus();
+        }
+      }, 1500);
+    } catch (err) {
+      showToast(err.message, true);
+      loadChatGPTStatus();
     }
   }
 
@@ -164,7 +255,10 @@
           <div class="model"></div>
           <div class="time"></div>
         </div>
-        <button class="del" title="apagar">🗑</button>
+        <div class="card-actions">
+          <button class="download" disabled title="Baixar foto">⇩</button>
+          <button class="del" title="Ocultar desta tela">🗑</button>
+        </div>
       </div>
       <div class="prompt"></div>
       <div class="card-status"></div>
@@ -181,12 +275,13 @@
       if (id === activeId) { activeId = null; updateStopButton(); }
     });
     const thumb = card.querySelector('.thumb');
-    thumb.addEventListener('click', () => copyCaptureImage(id, thumb.src, thumb));
+    thumb.addEventListener('click', () => copyCaptureImage(card._imageUrl || fullImageUrl(id), thumb.src, thumb));
     thumb.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' && ev.key !== ' ') return;
       ev.preventDefault();
-      copyCaptureImage(id, thumb.src, thumb);
+      copyCaptureImage(card._imageUrl || fullImageUrl(id), thumb.src, thumb);
     });
+    card.querySelector('.download').addEventListener('click', () => downloadCapture(id));
     card._rawText = '';
     stack.prepend(card);
     return card;
@@ -205,6 +300,64 @@
     lastPreview.classList.remove('hidden');
   }
 
+  function updateSequenceControls() {
+    analyzeSequenceBtn.disabled = sequencePageCount === 0;
+    discardSequenceBtn.disabled = sequencePageCount === 0;
+    addPageBtn.disabled = sequencePageCount >= 6;
+    sequenceStatus.textContent = sequencePageCount
+      ? (sequencePageCount >= 6 ? 'Limite de 6 páginas atingido. Analise a sequência ou descarte-a.' : `${sequencePageCount} ${sequencePageCount === 1 ? 'página adicionada' : 'páginas adicionadas'} — role e adicione a próxima.`)
+      : 'Sequência vazia';
+  }
+
+  function onSequenceUpdated(msg) {
+    sequencePageCount = msg.pageCount;
+    sequencePages.innerHTML = '';
+    (msg.thumbs || []).forEach((src, index) => {
+      const image = document.createElement('img');
+      image.src = src; image.alt = `Página ${index + 1}`; sequencePages.append(image);
+    });
+    updateSequenceControls();
+  }
+
+  function resetSequence() {
+    sequenceId = null; sequencePageCount = 0; sequencePages.innerHTML = ''; updateSequenceControls();
+  }
+
+  function addHistoryCard(entry) {
+    if (cards.has(entry.id)) return;
+    const card = newCard(entry.id);
+    card._imageUrl = historyImageUrl(entry.id);
+    card._rawText = entry.answer || '';
+    card.querySelector('.thumb').src = card._imageUrl;
+    card.querySelector('.model').textContent = entry.model || '(modelo não informado)';
+    card.querySelector('.time').textContent = new Date(entry.at).toLocaleString();
+    card.querySelector('.prompt').textContent = entry.prompt || '(sem prompt)';
+    card.querySelector('.card-status').textContent = 'Salvo no histórico';
+    card.querySelector('.download').disabled = false;
+    (entry.images || []).slice(1).forEach(({ index }) => {
+      const image = document.createElement('img');
+      image.className = 'thumb';
+      image.src = historyImageUrl(entry.id, index);
+      image.alt = `Página ${index + 1} — toque para copiar`;
+      image.addEventListener('click', () => copyCaptureImage(image.src, image.src, image));
+      card.querySelector('.card-top').insertBefore(image, card.querySelector('.card-actions'));
+      const download = document.createElement('button');
+      download.className = 'download'; download.title = `Baixar página ${index + 1}`; download.textContent = `⇩${index + 1}`;
+      download.addEventListener('click', () => downloadCapture(entry.id, index));
+      card.querySelector('.card-actions').prepend(download);
+    });
+    cards.set(entry.id, card);
+    renderCardNow(card);
+  }
+
+  async function loadHistory() {
+    const res = await fetch(`/api/history?token=${encodeURIComponent(token)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'falha ao carregar o histórico');
+    updateMemoryStatus(data.count);
+    [...(data.entries || [])].reverse().forEach(addHistoryCard);
+  }
+
   function onQueued(id, position, total) {
     const card = cards.get(id);
     if (!card) return;
@@ -220,12 +373,13 @@
     card.querySelector('.card-status').textContent = 'Analisando…';
   }
 
-  function onRetry(id, nextAttempt, maxAttempts, delayMs) {
+  function onRetry(id, nextAttempt, maxAttempts, delayMs, message) {
     const card = cards.get(id);
     if (!card) return;
     const espera = delayMs ? ` em ${Math.round(delayMs / 1000)}s` : '';
+    const desc = message || 'Servidor ocupado — tentando de novo';
     card.querySelector('.card-status').textContent =
-      `Servidor recusou (sobrecarga) — tentando de novo${espera} (${nextAttempt}/${maxAttempts})…`;
+      `${desc}${espera} (${nextAttempt}/${maxAttempts})…`;
   }
 
   function onToken(id, text) {
@@ -241,6 +395,8 @@
     if (id === activeId) { activeId = null; updateStopButton(); }
     const card = cards.get(id);
     if (!card) return;
+    card._imageUrl = historyImageUrl(id);
+    card.querySelector('.download').disabled = false;
     // Render final e imediato (não agendado) — garante que o texto completo
     // apareça formatado mesmo que o último frame agendado ainda não tenha rodado.
     renderCardNow(card);
@@ -289,6 +445,20 @@
     return `/api/image/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
   }
 
+  function historyImageUrl(id, pageIndex = 0) {
+    const pagePath = pageIndex ? `/${pageIndex}` : '';
+    return `/api/history/${encodeURIComponent(id)}/image${pagePath}?token=${encodeURIComponent(token)}`;
+  }
+
+  function downloadCapture(id, pageIndex = 0) {
+    const link = document.createElement('a');
+    link.href = historyImageUrl(id, pageIndex);
+    link.download = `captura-${id}-${pageIndex + 1}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
   // A escrita de imagens no clipboard aceita PNG de forma consistente. A
   // captura enviada à IA pode ter outro formato, então normalizamos antes de
   // copiar sem reduzir suas dimensões.
@@ -307,8 +477,8 @@
     });
   }
 
-  async function copyCaptureImage(id, thumbSrc, trigger) {
-    if (!id || trigger.classList.contains('copying')) return;
+  async function copyCaptureImage(imageUrl, thumbSrc, trigger) {
+    if (!HistoryUtils.canCopyImage(imageUrl, trigger.classList.contains('copying'))) return;
     trigger.classList.add('copying');
     showToast('Copiando imagem…');
 
@@ -319,7 +489,7 @@
       // O write começa ainda dentro do gesto de toque. Passar uma Promise ao
       // ClipboardItem evita que Safari/Chrome percam a autorização enquanto a
       // imagem completa é baixada e convertida.
-      const png = fetch(fullImageUrl(id)).then(async (res) => {
+      const png = fetch(imageUrl).then(async (res) => {
         if (!res.ok) throw new Error('imagem não disponível');
         return toPng(await res.blob());
       });
@@ -329,7 +499,7 @@
       // Navegadores móveis bloqueiam a API de clipboard em páginas HTTP da
       // rede local. Nesse caso abrimos a imagem cheia: pressionar e segurar
       // oferece a ação "Copiar imagem" do próprio navegador.
-      openLightbox(id, thumbSrc);
+      openLightbox(imageUrl, thumbSrc);
       showToast('Pressione e segure a imagem para copiar', true);
     } finally {
       trigger.classList.remove('copying');
@@ -337,24 +507,42 @@
   }
 
   // Mostra a miniatura na hora e troca pela imagem cheia quando ela chega.
-  function openLightbox(id, thumbSrc) {
+  function openLightbox(imageUrl, thumbSrc) {
     lightboxImg.src = thumbSrc;
     lightbox.classList.remove('hidden');
     const full = new Image();
     full.onload = () => {
       if (!lightbox.classList.contains('hidden')) lightboxImg.src = full.src;
     };
-    full.src = fullImageUrl(id);
+    full.src = imageUrl;
   }
   lightbox.addEventListener('click', () => lightbox.classList.add('hidden'));
 
   lastPreviewImg.addEventListener('click', () => {
-    copyCaptureImage(lastPreviewImg.dataset.captureId, lastPreviewImg.src, lastPreviewImg);
+    copyCaptureImage(fullImageUrl(lastPreviewImg.dataset.captureId), lastPreviewImg.src, lastPreviewImg);
   });
   lastPreviewImg.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     ev.preventDefault();
-    copyCaptureImage(lastPreviewImg.dataset.captureId, lastPreviewImg.src, lastPreviewImg);
+    copyCaptureImage(fullImageUrl(lastPreviewImg.dataset.captureId), lastPreviewImg.src, lastPreviewImg);
+  });
+
+  addPageBtn.addEventListener('click', () => {
+    if (!sourceConnected || !modelSelect.value) return showToast('Conecte a Página A e selecione um modelo', true);
+    sequenceId ||= `seq-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    ws.send(JSON.stringify({ type: 'sequence-add', id: `${sequenceId}-${sequencePageCount + 1}`, sequenceId, maxDim: Number(qualitySelect.value) }));
+  });
+
+  analyzeSequenceBtn.addEventListener('click', () => {
+    if (!sequenceId || !sequencePageCount) return;
+    const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    ws.send(JSON.stringify({ type: 'sequence-analyze', id, sequenceId, prompt: promptInput.value, model: modelSelect.value }));
+    resetSequence();
+  });
+
+  discardSequenceBtn.addEventListener('click', () => {
+    if (sequenceId && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'sequence-discard', sequenceId }));
+    resetSequence();
   });
 
   captureBtn.addEventListener('click', () => {
@@ -390,16 +578,18 @@
   });
 
   clearMemory.addEventListener('click', async () => {
-    if (!confirm('Esquecer definitivamente todas as análises anteriores? Isso não pode ser desfeito.')) return;
+    if (!confirm('Apagar definitivamente todas as fotos, prompts e respostas? Isso não pode ser desfeito.')) return;
     clearMemory.disabled = true;
     try {
-      const res = await fetch(`/api/memory?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
+      const res = await fetch(`/api/history?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('falha ao apagar');
       updateMemoryStatus(0);
-      showToast('Memória apagada');
+      stack.innerHTML = '';
+      cards.clear();
+      showToast('Histórico apagado');
     } catch {
       clearMemory.disabled = false;
-      showToast('Não foi possível apagar a memória', true);
+      showToast('Não foi possível apagar o histórico', true);
     }
   });
 
@@ -411,6 +601,7 @@
   });
 
   refreshModels.addEventListener('click', loadModels);
+  connectChatGPT.addEventListener('click', connectWithChatGPT);
 
   // Deixa o modelo já carregado na RAM antes da primeira captura.
   function preload() {
@@ -421,8 +612,15 @@
       body: JSON.stringify({ model: modelSelect.value })
     }).catch(() => {});
   }
-  modelSelect.addEventListener('change', preload);
+  modelSelect.addEventListener('change', () => {
+    if (modelSelect.value) {
+      localStorage.setItem('preferred_model', modelSelect.value);
+    }
+    preload();
+  });
 
+  loadChatGPTStatus();
   loadModels().then(preload);
+  loadHistory().catch(() => showToast('Não foi possível carregar o histórico', true));
   connectWS();
 })();

@@ -76,6 +76,21 @@ main {
   gap: 8px;
 }
 
+#connectChatGPT {
+  background: #164a70;
+  color: #e8f6ff;
+  border: 1px solid #2a739f;
+  border-radius: 6px;
+  padding: 4px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#connectChatGPT:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
 .memory-bar {
   display: flex;
   align-items: center;
@@ -226,6 +241,12 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 
+.sequence-panel { display: flex; flex-direction: column; gap: 6px; color: #9ab7e8; font-size: .8rem; }
+#sequencePages { display: flex; gap: 5px; flex-wrap: wrap; }
+#sequencePages img { width: 40px; height: 40px; object-fit: cover; border-radius: 5px; border: 1px solid #3a3a3e; }
+#addPageBtn, #analyzeSequenceBtn, #discardSequenceBtn { border: 1px solid #3a3a3e; border-radius: 7px; background: #242429; color: #ddd; padding: 7px; cursor: pointer; }
+#analyzeSequenceBtn:disabled, #discardSequenceBtn:disabled { opacity: .45; cursor: default; }
+
 .thumb.copying,
 .last-preview img.copying {
   opacity: 0.55;
@@ -246,13 +267,28 @@ textarea {
   white-space: nowrap;
 }
 
-.del {
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.del,
+.download {
   background: none;
   border: none;
-  color: #e77;
   font-size: 1.05rem;
   cursor: pointer;
   flex: none;
+}
+
+.del { color: #e77; }
+
+.download { color: #8fc9a0; }
+
+.download:disabled {
+  color: #555;
+  cursor: default;
 }
 
 .prompt {

@@ -59,6 +59,8 @@
 
   let ws = null;
   let currentId = null; // ignora eventos de uma captura antiga se uma nova já começou
+  let sequenceId = null;
+  let sequencePageCount = 0;
 
   async function getToken() {
     const res = await fetch(`${SERVER_ORIGIN}/token`);
@@ -108,8 +110,34 @@
 
   window.overlayAPI.onTriggerCapture(triggerCapture);
 
+  function addSequencePage() {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    sequenceId ||= `seq-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = `${sequenceId}-${sequencePageCount + 1}`;
+    statusEl.textContent = 'Guardando página…';
+    ws.send(JSON.stringify({ type: 'sequence-add', id, sequenceId }));
+  }
+
+  function analyzeSequence() {
+    if (!sequenceId || !sequencePageCount) return triggerCapture();
+    const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    currentId = id;
+    statusEl.textContent = `Enviando ${sequencePageCount} páginas…`;
+    ws.send(JSON.stringify({ type: 'sequence-analyze', id, sequenceId }));
+    sequenceId = null;
+    sequencePageCount = 0;
+  }
+
+  window.overlayAPI.onTriggerSequenceAdd(addSequencePage);
+  window.overlayAPI.onTriggerSequenceAnalyze(analyzeSequence);
+
   function handleMessage(msg) {
     if (msg.type === 'source-status') return;
+    if (msg.type === 'sequence-updated') {
+      sequencePageCount = msg.pageCount;
+      statusEl.textContent = `${sequencePageCount} ${sequencePageCount === 1 ? 'página guardada' : 'páginas guardadas'} — Ctrl+Shift+G envia.`;
+      return;
+    }
 
     if (msg.type === 'preview') {
       currentId = msg.id;
