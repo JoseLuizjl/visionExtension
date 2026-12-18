@@ -1,64 +1,67 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-<title>Página B — Visão IA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vision Viewer</title>
 <link rel="stylesheet" href="pageB.css" />
 <link rel="stylesheet" href="vendor/hljs-theme.css" />
 <link rel="stylesheet" href="vendor/katex.min.css" />
 </head>
 <body>
   <header>
-    <div class="status">
+    <div class="viewer-heading"><h1>Vision</h1>
+    <div class="status" role="status">
       <span id="statusDot" class="dot"></span>
-      <span id="statusText">conectando…</span>
+      <span id="statusText">Connecting…</span>
+    </div>
     </div>
     <div class="model-row">
-      <select id="modelSelect"></select>
-      <button id="connectChatGPT" title="Entrar com a assinatura do ChatGPT">ChatGPT</button>
-      <select id="qualitySelect" title="Resolução enviada à IA">
-        <option value="1024">Rápido · 1024 px</option>
-        <option value="1600" selected>Equilibrado · 1600 px</option>
-        <option value="2560">Detalhado · 2560 px</option>
+      <select id="modelSelect" aria-label="Vision model"></select>
+      <button id="connectChatGPT" title="Sign in with ChatGPT">ChatGPT</button>
+      <select id="qualitySelect" title="Image resolution">
+        <option value="1024">Fast · 1024 px</option>
+        <option value="1600" selected>Balanced · 1600 px</option>
+        <option value="2560">Detailed · 2560 px</option>
       </select>
-      <button id="refreshModels" title="Atualizar modelos">⟳</button>
+      <button id="refreshModels" title="Refresh models">⟳</button>
     </div>
   </header>
 
   <main>
     <div class="memory-bar">
-      <span id="memoryCount">Histórico salvo · 0 análises</span>
-      <button id="clearMemory" disabled title="Apagar definitivamente as fotos, prompts e respostas salvos">Apagar histórico</button>
+      <span id="memoryCount">History · 0 results</span>
+      <button id="clearMemory" disabled title="Permanently delete saved images, prompts and answers">Delete history</button>
     </div>
     <div id="lastPreview" class="last-preview hidden">
-      <img id="lastPreviewImg" alt="Prévia da última captura" role="button" tabindex="0"
-        title="Toque para copiar a imagem" />
+      <img id="lastPreviewImg" alt="Latest capture" role="button" tabindex="0"
+        title="Tap to copy image" />
     </div>
-    <textarea id="promptInput" placeholder="O que a IA deve fazer com a imagem?" rows="2"></textarea>
+    <label for="promptInput">Question</label>
+    <textarea id="promptInput" placeholder="What should I look for in this image?" rows="2"></textarea>
     <div class="sequence-panel">
-      <span id="sequenceStatus">Sequência vazia</span>
+      <span role="status" id="sequenceStatus">No pages added</span>
       <div id="sequencePages"></div>
       <div class="action-row">
-        <button id="addPageBtn" type="button">＋ Adicionar página</button>
-        <button id="analyzeSequenceBtn" type="button" disabled>Analisar sequência</button>
-        <button id="discardSequenceBtn" type="button" disabled>Descartar</button>
+        <button id="addPageBtn" type="button">+ Add page</button>
+        <button id="analyzeSequenceBtn" type="button" disabled>Analyze pages</button>
+        <button id="discardSequenceBtn" type="button" disabled>Discard</button>
       </div>
     </div>
     <div class="action-row">
-      <button id="captureBtn">📸 Capturar</button>
-      <button id="stopBtn" disabled title="Parar a análise em andamento">⏹ Parar</button>
+      <button id="captureBtn">Capture screen</button>
+      <button id="stopBtn" disabled title="Stop analysis">Stop</button>
     </div>
   </main>
 
   <section class="stack-header">
-    <h2>Respostas</h2>
-    <button id="clearAll">Apagar tudo</button>
+    <h2>Answers</h2>
+    <button id="clearAll">Hide all</button>
   </section>
   <div id="stack"></div>
 
   <div id="lightbox" class="lightbox hidden">
-    <img id="lightboxImg" alt="captura" />
+    <img id="lightboxImg" alt="Screenshot" />
   </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 

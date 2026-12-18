@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Página A — Captura de Tela</title>
+<title>Vision Capture</title>
 <link rel="stylesheet" href="pageA.css" />
 </head>
 <body>
   <div class="wrap">
+    <h1>Screen sharing</h1>
     <div class="dot" id="statusDot"></div>
-    <p id="statusText">Iniciando captura…</p>
-    <button id="retryBtn" class="hidden">Compartilhar tela novamente</button>
+    <p role="status" id="statusText">Starting screen capture…</p>
+    <small>Only share a screen you want the viewer to capture. Stop sharing in your browser when finished.</small>
+    <button id="retryBtn" class="hidden">Share screen again</button>
   </div>
   <video id="video" autoplay muted playsinline></video>
   <canvas id="canvas"></canvas>

@@ -19,20 +19,17 @@
 
   async function getToken() {
     const res = await fetch(`${SERVER_ORIGIN}/token`);
-    if (!res.ok) throw new Error('Servidor local não respondeu. Ele está rodando (npm start na pasta server)?');
+    if (!res.ok) throw new Error('Cannot reach the local server. Run npm start in the server folder.');
     const data = await res.json();
     return data.token;
   }
 
-  // Chrome/Brave/Edge (Chromium) têm chrome.desktopCapture, que pede o
-  // streamId antes de chamar getUserMedia. Firefox não tem essa API — usa
-  // getDisplayMedia direto, que é o padrão web para captura de tela.
   function requestDisplayStream() {
     if (typeof chrome !== 'undefined' && chrome.desktopCapture) {
       return new Promise((resolve, reject) => {
         chrome.desktopCapture.chooseDesktopMedia(['screen'], async (streamId) => {
           if (!streamId) {
-            reject(new Error('Compartilhamento cancelado.'));
+            reject(new Error('Screen sharing canceled.'));
             return;
           }
           try {
@@ -65,21 +62,18 @@
       video.srcObject = stream;
       await video.play();
       stream.getVideoTracks()[0].addEventListener('ended', () => {
-        setStatus('Compartilhamento encerrado.', false);
+        setStatus('Screen sharing ended.', false);
         retryBtn.classList.remove('hidden');
         if (ws) ws.close();
       });
       retryBtn.classList.add('hidden');
       connectWS();
     } catch (err) {
-      setStatus(err.message === 'Compartilhamento cancelado.' ? err.message : 'Erro ao capturar: ' + err.message, false);
+      setStatus(err.message === 'Screen sharing canceled.' ? err.message : 'Capture failed: ' + err.message, false);
       retryBtn.classList.remove('hidden');
     }
   }
 
-  // Modelos de visão fatiam a imagem em "tokens" proporcionais à resolução:
-  // imagem maior = mais tokens = análise muito mais lenta (medido: 1920px leva
-  // ~3x o tempo de 1280px só para processar a imagem). A Página B escolhe.
   const DEFAULT_MAX_DIM = 1600;
   const THUMB_DIM = 320;
   const MEMORY_DIM = 1024;
@@ -97,14 +91,11 @@
   }
 
   function grabFrame(maxDim) {
-    // A imagem cheia vai só para o Ollama/endpoint de cópia; a miniatura é o
-    // que trafega de imediato até a Página B para exibir apenas 48px.
+
     return {
-      // PNG preserva letras pequenas e linhas finas da tela, que perdiam
-      // nitidez com a compressão JPEG antes de chegar ao modelo de visão.
+
       image: drawScaled(maxDim || DEFAULT_MAX_DIM, 'image/png'),
-      // Versão intermediária para reaproveitar nas próximas análises sem
-      // estourar a janela de contexto com vários PNGs grandes.
+
       memory: drawScaled(MEMORY_DIM, 'image/jpeg', 0.9),
       thumb: drawScaled(THUMB_DIM, 'image/jpeg', 0.65)
     };
@@ -122,11 +113,11 @@
 
     ws = new WebSocket(`${WS_ORIGIN}/ws?role=source&token=${encodeURIComponent(token)}`);
 
-    ws.addEventListener('open', () => setStatus('Compartilhando tela — pronto para captura', true));
+    ws.addEventListener('open', () => setStatus('Sharing screen · ready to capture', true));
 
     ws.addEventListener('close', () => {
-      if (!stream || !stream.active) return; // capture itself was stopped, don't loop
-      setStatus('Desconectado do servidor local. Reconectando…', false);
+      if (!stream || !stream.active) return;
+      setStatus('Server disconnected. Reconnecting…', false);
       setTimeout(connectWS, 2000);
     });
 
@@ -141,7 +132,7 @@
     });
   }
 
-  setStatus('Selecione "Tela inteira" na janela do navegador…', false);
+  setStatus('Select "Entire screen" in your browser…', false);
   startCapture();
   retryBtn.addEventListener('click', startCapture);
 })();

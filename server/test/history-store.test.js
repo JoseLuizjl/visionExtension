@@ -18,8 +18,8 @@ test('persists a capture with its prompt, answer, and downloadable image', () =>
       id: 'capture-123',
       at: '2026-09-19T12:00:00.000Z',
       model: 'qwen-vl',
-      prompt: 'Leia o título',
-      answer: 'O título é Histórico.',
+      prompt: 'Read the title',
+      answer: 'The title is History.',
       image: 'data:image/png;base64,aGVsbG8='
     });
 
@@ -27,8 +27,8 @@ test('persists a capture with its prompt, answer, and downloadable image', () =>
       id: 'capture-123',
       at: '2026-09-19T12:00:00.000Z',
       model: 'qwen-vl',
-      prompt: 'Leia o título',
-      answer: 'O título é Histórico.',
+      prompt: 'Read the title',
+      answer: 'The title is History.',
       images: [{ index: 0 }]
     }]);
     assert.equal(fs.readFileSync(store.imagePath('capture-123'), 'utf8'), 'hello');

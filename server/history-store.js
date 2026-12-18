@@ -26,7 +26,7 @@ class HistoryStore {
         }))
         : [];
     } catch (err) {
-      if (err.code !== 'ENOENT') console.warn('Não foi possível carregar o histórico de capturas:', err.message);
+      if (err.code !== 'ENOENT') console.warn('Failed to load capture history:', err.message);
       return [];
     }
   }
@@ -39,14 +39,14 @@ class HistoryStore {
 
   save({ id, at, model, prompt, answer, image, images }) {
     const safeId = String(id).replace(/[^a-zA-Z0-9_-]/g, '');
-    if (!safeId) throw new Error('Identificador de captura inválido');
+    if (!safeId) throw new Error('Invalid capture ID');
 
     const dataUrls = images || (image ? [image] : []);
-    if (dataUrls.length === 0) throw new Error('Formato de captura inválido');
+    if (dataUrls.length === 0) throw new Error('Invalid capture format');
     fs.mkdirSync(this.imagesDirectory, { recursive: true });
     const savedImages = dataUrls.map((dataUrl, index) => {
       const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
-      if (!match) throw new Error('Formato de captura inválido');
+      if (!match) throw new Error('Invalid capture format');
       const filename = dataUrls.length === 1
         ? `${safeId}.${IMAGE_TYPES[match[1]]}`
         : `${safeId}-${index + 1}.${IMAGE_TYPES[match[1]]}`;

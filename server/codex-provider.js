@@ -15,7 +15,7 @@ function isCodexModel(model) {
 }
 
 function cliModelName(model) {
-  if (!isCodexModel(model)) throw new Error('Modelo ChatGPT inválido.');
+  if (!isCodexModel(model)) throw new Error('Invalid ChatGPT model.');
   return model.slice(CODEX_MODEL_PREFIX.length);
 }
 
@@ -53,7 +53,7 @@ function makeCodexArgs({ model, imagePaths, prompt, outputPath }) {
 
 function imageBuffer(image, index) {
   const match = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(image || '');
-  if (!match) throw new Error(`Imagem ${index + 1} tem formato inválido.`);
+  if (!match) throw new Error(`Invalid format for image ${index + 1}.`);
   return { extension: match[2] === 'jpeg' ? 'jpg' : match[2], buffer: Buffer.from(match[3], 'base64') };
 }
 
@@ -92,7 +92,7 @@ function runCodexAnalysis({ model, images, prompt, signal }) {
 
     const abort = () => {
       child.kill();
-      finish(() => reject(Object.assign(new Error('Análise cancelada.'), { name: 'AbortError' })));
+      finish(() => reject(Object.assign(new Error('Analysis canceled.'), { name: 'AbortError' })));
     };
     if (signal?.aborted) return abort();
     signal?.addEventListener('abort', abort, { once: true });
@@ -105,7 +105,7 @@ function runCodexAnalysis({ model, images, prompt, signal }) {
       if (settled) return;
       const answer = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
       if (code === 0 && answer) return finish(() => resolve(answer));
-      const detail = (errors || output || `Codex encerrou com código ${code}.`).trim();
+      const detail = (errors || output || `Codex exited with code ${code}.`).trim();
       finish(() => reject(new Error(detail.slice(-2_000))));
     });
   });
@@ -119,10 +119,10 @@ function startCodexLogin(onFinished) {
   const append = (chunk) => { output = (output + chunk).slice(-4_000); };
   child.stdout.on('data', append);
   child.stderr.on('data', append);
-  child.once('error', (err) => onFinished({ ok: false, message: err.code === 'ENOENT' ? 'Codex CLI não está instalado.' : err.message }));
+  child.once('error', (err) => onFinished({ ok: false, message: err.code === 'ENOENT' ? 'Codex CLI is not installed.' : err.message }));
   child.once('close', (code) => {
     if (code === 0) return onFinished({ ok: true });
-    onFinished({ ok: false, message: output.trim().slice(-1_000) || `Login do Codex encerrou com código ${code}.` });
+    onFinished({ ok: false, message: output.trim().slice(-1_000) || `Codex sign-in exited with code ${code}.` });
   });
   return child;
 }

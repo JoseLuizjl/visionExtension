@@ -18,7 +18,7 @@ function savePosition(pos) {
   try {
     fs.writeFileSync(POS_FILE, JSON.stringify(pos));
   } catch {
-    // não é crítico se não conseguir salvar — só volta pro canto padrão
+
   }
 }
 
@@ -38,8 +38,7 @@ function createWindow() {
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
-    // Nunca vira a janela ativa — arrastar, atualizar, receber resposta ou
-    // ser teletransportada pelo atalho não tira o foco de onde você está.
+
     focusable: false,
     hasShadow: false,
     webPreferences: {
@@ -49,13 +48,9 @@ function createWindow() {
     }
   });
 
-  // Nível 'screen-saver' é o que mantém o card visível por cima de apps em
-  // tela cheia/vídeo (o alwaysOnTop "normal" some nesses casos no Windows).
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
-  // Invisível em compartilhamento de tela (Discord, Meet, Zoom, navegador…),
-  // mas continua visível só no seu monitor (WDA_EXCLUDEFROMCAPTURE no Windows).
   win.setContentProtection(true);
 
   win.loadFile('index.html');
@@ -76,8 +71,6 @@ function createWindow() {
   });
 }
 
-// Move o card para perto do ponteiro do mouse, sem tirar o foco de nada —
-// setPosition() só reposiciona a janela, não a mostra nem a foca.
 function teleportToCursor() {
   if (!win) return;
   const cursor = screen.getCursorScreenPoint();
@@ -111,7 +104,7 @@ app.whenReady().then(() => {
   });
 
   if (!okM || !okO || !okY || !okH || !okG) {
-    console.warn('Aviso: algum atalho global não pôde ser registrado (outro app já está usando essa combinação?)');
+    console.warn('Could not register a global shortcut. Check for conflicts.');
   }
 });
 
