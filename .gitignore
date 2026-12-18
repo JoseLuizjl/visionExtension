@@ -1,24 +1,13 @@
-# Dependências
 node_modules/
-npm-debug.log*
-
-# Segredos — o token de acesso é gerado sozinho na primeira vez que o
-# servidor sobe (ver server/server.js); nunca deve ir pro repositório.
+*.log
 server/.token
-# Histórico textual persistente das análises (pode conter dados sensíveis).
 server/.vision-memory.json
 server/.vision-history/
-
-# Variáveis de ambiente locais
-.env
-.env.local
-
-# SO
+.env*
+!.env.example
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Editores
 .vscode/
 .idea/
 *.swp

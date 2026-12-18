@@ -1,26 +1,35 @@
-# Screen → Ollama Vision
+# Vision Extension
 
-Use a Página A para compartilhar a tela e a Página B no celular para escrever o pedido e receber a resposta.
+Share a computer screen and ask questions about it from a browser on the same computer or a phone. The extension takes a screenshot when you request one.
 
-## Páginas longas
+## Start the server
 
-1. Escreva o pedido na Página B.
-2. Clique em **Adicionar página** para guardar a tela atual sem enviar à IA.
-3. Role o site e adicione até 6 páginas.
-4. Clique em **Analisar sequência** no celular, ou use o atalho de enviar.
+Use Node.js 22 or later. For local analysis, start Ollama with a vision model installed. For ChatGPT, install the Codex CLI and sign in from the viewer.
 
-A sequência inteira é enviada como uma análise única. O histórico salva o prompt, a resposta e todas as fotos para consultar ou baixar depois.
+```sh
+cd server
+npm ci
+npm start
+```
 
-## ChatGPT pela assinatura
+On Windows, `start.bat` starts Ollama and the server after setup.
 
-Na Página B, toque em **Entrar ChatGPT**. O Codex CLI oficial abre o navegador para o login da sua conta ChatGPT; nenhuma chave de API e nenhum token são inseridos ou salvos por este projeto. Quando o botão mostrar **ChatGPT conectado**, atualize os modelos e escolha **GPT-5.5**, **GPT-5.6** ou **GPT-6 Astra**.
+## Share a screen
 
-O acesso real a cada modelo depende do plano e das permissões da conta conectada. As capturas são enviadas ao Codex em uma sessão efêmera, isolada e somente-leitura.
+1. In Chromium, enable developer mode on the extensions page and load `extension/` unpacked. In Firefox, use `about:debugging` to load `extension-firefox/manifest.json` as a temporary add-on.
+2. Click the extension and choose the screen to share. Keep the sharing tab open.
+3. Open the local or phone link printed by the server. Select a model, enter a question and click **Capture screen**.
 
-## Atalhos globais do overlay
+For a long document, click **Add page**, scroll and repeat for up to six pages. **Analyze pages** sends them together.
 
-- `Ctrl + Shift + O`: rolar a resposta do overlay para baixo.
-- `Ctrl + Shift + Y`: rolar a resposta do overlay para cima.
-- `Ctrl + Shift + M`: mover o overlay para o cursor.
-- `Ctrl + Shift + H`: guardar a tela atual na sequência, sem enviar à IA.
-- `Ctrl + Shift + G`: enviar e analisar as páginas guardadas. Sem páginas guardadas, captura e analisa a tela atual.
+## Privacy
+
+Use a trusted network. The phone link uses HTTP and contains an access token. Anyone with the link and network access can request screenshots and read history. Stop sharing when finished. Delete `server/.token` and restart the server to invalidate old links.
+
+The server saves screenshots, questions and answers locally. **Hide all** only clears the view. **Delete history** removes saved results. Cloud models receive screenshots and context.
+
+## Optional desktop overlay
+
+Run `npm ci` and `npm start` in `overlay/`. Capture once in the viewer to set the model and question.
+
+Hold **Ctrl + Shift** and press **H** to add a page or **G** to send the sequence. With no pages queued, **G** captures the current screen. **Y** and **O** scroll up and down. **M** moves the overlay to the pointer.
