@@ -2,9 +2,10 @@
   "name": "ollama-screen-vision-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Servidor local que conecta a extensão de captura de tela (Página A) à interface de análise (Página B) e ao Ollama.",
+  "description": "Connect the screen capture extension to the viewer and vision models.",
   "main": "server.js",
   "scripts": {
+    "test": "node --test test/*.test.js",
     "start": "node server.js",
     "build:vendor": "node build-vendor.js"
   },
@@ -12,13 +13,13 @@
     "node": ">=18"
   },
   "dependencies": {
-    "dompurify": "^3.4.13",
-    "express": "^4.19.2",
+    "dompurify": "^3.5.1",
+    "express": "^4.22.3",
     "highlight.js": "^11.11.1",
-    "katex": "^0.17.0",
+    "katex": "^0.18.5",
     "marked": "^18.0.9",
-    "marked-katex-extension": "^5.1.10",
-    "ws": "^8.18.0"
+    "marked-katex-extension": "^5.1.13",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "esbuild": "^0.28.1"

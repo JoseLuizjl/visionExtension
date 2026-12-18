@@ -2,12 +2,12 @@
   "name": "ollama-screen-vision-overlay",
   "version": "1.0.0",
   "private": true,
-  "description": "Card flutuante (Electron) que mostra a resposta da IA sem tirar o foco da janela atual.",
+  "description": "Show answers in a floating window without taking focus.",
   "main": "main.js",
   "scripts": {
     "start": "electron ."
   },
   "devDependencies": {
-    "electron": "^43.3.0"
+    "electron": "^43.10.1"
   }
 }
