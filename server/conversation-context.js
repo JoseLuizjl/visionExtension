@@ -14,7 +14,7 @@ function buildConversationContext(entries, currentPrompt, options) {
   const chosen = [...new Map([...recent, ...related].map((entry) => [entry.id, entry])).values()]
     .sort((a, b) => entries.indexOf(a) - entries.indexOf(b));
   let used = 0;
-  return chosen.map((entry) => `[CONTEXTO TEXTUAL NÃO VERIFICÁVEL | ${entry.at} | modelo: ${entry.model}]\nPedido: ${entry.prompt || '(sem prompt)'}\nResposta anterior: ${entry.answer}`)
+  return chosen.map((entry) => `[UNVERIFIED TEXT CONTEXT · ${entry.at} · model: ${entry.model}]\nRequest: ${entry.prompt || '(no prompt)'}\nPrevious answer: ${entry.answer}`)
     .filter((formatted) => {
       if (used && used + formatted.length > options.maxChars) return false;
       used += formatted.length;

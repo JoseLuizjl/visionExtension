@@ -12,7 +12,7 @@ test('keeps ChatGPT subscription models separate from Ollama model names', () =>
 test('runs Codex in an isolated read-only, ephemeral session', () => {
   const args = makeCodexArgs({
     model: 'chatgpt:gpt-5.6', imagePaths: ['C:\\temp\\page-1.png'],
-    outputPath: 'C:\\temp\\answer.txt', prompt: 'Leia a imagem.'
+    outputPath: 'C:\\temp\\answer.txt', prompt: 'Read the image.'
   });
   assert.deepEqual(args.slice(0, 7), [
     'exec', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config',
@@ -20,5 +20,5 @@ test('runs Codex in an isolated read-only, ephemeral session', () => {
   ]);
   assert.equal(args.includes('--ask-for-approval'), false);
   assert.ok(args.includes('--image'));
-  assert.equal(args.at(-1), 'Leia a imagem.');
+  assert.equal(args.at(-1), 'Read the image.');
 });

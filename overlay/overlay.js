@@ -20,15 +20,9 @@
   });
 
   marked.setOptions({ breaks: true, gfm: true });
-  // Modelos costumam responder fórmulas em LaTeX ($...$ e $$...$$) — sem
-  // isso elas aparecem como texto cru com barras invertidas soltas.
-  // nonStandard: a regra padrão só reconhece o fechamento de "$...$" antes de
-  // espaço/pontuação específica — "$-5$)" (comum em intervalos matemáticos)
-  // ficava sem converter porque ")" não está nessa lista.
+
   marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
 
-  // O texto vem de uma IA — sanitiza antes de jogar como innerHTML (a imagem
-  // capturada pode conter texto malicioso que o modelo transcreva de volta).
   function renderMarkdown(rawText) {
     const html = marked.parse(rawText || '');
     return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
@@ -41,8 +35,6 @@
   let rawText = '';
   let renderPending = false;
 
-  // Reparsear a cada token chegaria dezenas de vezes por segundo; agrupa
-  // tudo que chega no mesmo frame num único render (igual à Página B).
   function scheduleRender() {
     if (renderPending) return;
     renderPending = true;
@@ -58,13 +50,13 @@
   }
 
   let ws = null;
-  let currentId = null; // ignora eventos de uma captura antiga se uma nova já começou
+  let currentId = null;
   let sequenceId = null;
   let sequencePageCount = 0;
 
   async function getToken() {
     const res = await fetch(`${SERVER_ORIGIN}/token`);
-    if (!res.ok) throw new Error('Servidor local não respondeu.');
+    if (!res.ok) throw new Error('Local server unavailable.');
     return (await res.json()).token;
   }
 
@@ -73,7 +65,7 @@
     try {
       token = await getToken();
     } catch {
-      statusEl.textContent = 'Servidor não está rodando…';
+      statusEl.textContent = 'Waiting for server…';
       setTimeout(connect, 3000);
       return;
     }
@@ -92,19 +84,14 @@
     ws.addEventListener('message', (ev) => handleMessage(JSON.parse(ev.data)));
   }
 
-  // Atalho Ctrl+Shift+G: repete a última captura pedida pela Página B (o
-  // overlay não tem seletor de modelo/prompt próprio — quem decide isso é o
-  // servidor, reaproveitando o que a Página B usou da última vez).
   function triggerCapture() {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    // Marca já como a captura atual: se o servidor responder com erro (antes
-    // de qualquer 'preview'), handleMessage precisa reconhecer o id mesmo
-    // assim para não descartar a mensagem em silêncio.
+
     currentId = id;
     rawText = '';
     responseEl.innerHTML = '';
-    statusEl.textContent = 'Capturando…';
+    statusEl.textContent = 'Capturing…';
     ws.send(JSON.stringify({ type: 'capture', id }));
   }
 
@@ -114,7 +101,7 @@
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     sequenceId ||= `seq-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const id = `${sequenceId}-${sequencePageCount + 1}`;
-    statusEl.textContent = 'Guardando página…';
+    statusEl.textContent = 'Saving page…';
     ws.send(JSON.stringify({ type: 'sequence-add', id, sequenceId }));
   }
 
@@ -122,7 +109,7 @@
     if (!sequenceId || !sequencePageCount) return triggerCapture();
     const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
     currentId = id;
-    statusEl.textContent = `Enviando ${sequencePageCount} páginas…`;
+    statusEl.textContent = `Sending pages (${sequencePageCount})…`;
     ws.send(JSON.stringify({ type: 'sequence-analyze', id, sequenceId }));
     sequenceId = null;
     sequencePageCount = 0;
@@ -135,7 +122,7 @@
     if (msg.type === 'source-status') return;
     if (msg.type === 'sequence-updated') {
       sequencePageCount = msg.pageCount;
-      statusEl.textContent = `${sequencePageCount} ${sequencePageCount === 1 ? 'página guardada' : 'páginas guardadas'} — Ctrl+Shift+G envia.`;
+      statusEl.textContent = `Pages saved: ${sequencePageCount}. Press Ctrl+Shift+G to send.`;
       return;
     }
 
@@ -145,21 +132,18 @@
       responseEl.innerHTML = '';
       thumbEl.src = msg.image;
       thumbEl.classList.remove('hidden');
-      statusEl.textContent = 'Capturado — entrando na fila…';
+      statusEl.textContent = 'Captured · joining queue…';
       return;
     }
 
-    // Tudo daqui pra baixo só importa se for sobre a captura mais recente —
-    // sem isso, uma resposta atrasada de uma captura anterior sobrescreveria
-    // o card por cima de uma mais nova.
     if (msg.id !== currentId) return;
 
     if (msg.type === 'queued') {
-      statusEl.textContent = msg.position === 1 ? 'Próxima da fila…' : `Na fila (${msg.position}/${msg.total})`;
+      statusEl.textContent = msg.position === 1 ? 'Next in queue…' : `Queued (${msg.position}/${msg.total})`;
     } else if (msg.type === 'analyzing') {
-      statusEl.textContent = 'Analisando…';
+      statusEl.textContent = 'Analyzing…';
     } else if (msg.type === 'retry') {
-      statusEl.textContent = `Erro passageiro — tentando de novo (${msg.nextAttempt}/${msg.maxAttempts})…`;
+      statusEl.textContent = `Retrying (${msg.nextAttempt}/${msg.maxAttempts})…`;
     } else if (msg.type === 'token') {
       statusEl.textContent = '';
       rawText += msg.text;
@@ -168,7 +152,7 @@
       statusEl.textContent = '';
       renderNow();
     } else if (msg.type === 'stopped') {
-      statusEl.textContent = '⏹ Interrompido';
+      statusEl.textContent = 'Stopped';
       renderNow();
     } else if (msg.type === 'error') {
       statusEl.textContent = '';

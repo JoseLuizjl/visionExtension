@@ -5,7 +5,7 @@ function makeOllamaGenerateRequest({ model, system, prompt, images, numCtx, numP
     prompt,
     images,
     stream: true,
-    // Qwen can spend the response budget in its hidden thinking channel.
+
     think: false,
     keep_alive: '30m',
     options: {

@@ -6,5 +6,5 @@ test('keeps pages in order and refuses a seventh page', () => {
   for (let i = 1; i <= 6; i++) sequences.add('a', { image: String(i) });
   assert.deepEqual(sequences.take('a').map((page) => page.image), ['1', '2', '3', '4', '5', '6']);
   for (let i = 1; i <= 6; i++) sequences.add('b', { image: String(i) });
-  assert.throws(() => sequences.add('b', { image: '7' }), /6 páginas/);
+  assert.throws(() => sequences.add('b', { image: '7' }), /6 pages/);
 });

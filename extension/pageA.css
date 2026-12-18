@@ -47,3 +47,11 @@ button {
 .hidden {
   display: none;
 }
+
+body {background:#10141d}
+.wrap {max-width:380px;margin:16px;padding:32px;background:#171e2b;border:1px solid #354259;border-radius:18px;text-align:left}
+h1 {font-size:1.5rem;letter-spacing:-.04em;margin:0 0 22px}
+.dot {float:left;margin:5px 10px 0 0}
+small {display:block;color:#b7c4d8;line-height:1.6}
+button {background:#ffbf76;color:#301d0b;font-weight:650;min-height:44px;margin-top:24px}
+button:focus-visible {outline:3px solid white;outline-offset:4px}

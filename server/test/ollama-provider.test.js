@@ -5,8 +5,8 @@ const { makeOllamaGenerateRequest } = require('../ollama-provider');
 test('disables model thinking so a vision answer is emitted in response', () => {
   const request = makeOllamaGenerateRequest({
     model: 'qwen3.5:0.8b',
-    system: 'Leia imagens.',
-    prompt: 'O que aparece?',
+    system: 'Read images.',
+    prompt: 'What do you see?',
     images: ['base64-image'],
     numCtx: 8192,
     numPredict: 512

@@ -7,7 +7,7 @@
   }
   if (!token) {
     document.body.innerHTML =
-      '<p style="padding:2rem;font-family:sans-serif">Token ausente. Abra o link mostrado no console do servidor (npm start).</p>';
+      '<p style="padding:2rem;font-family:sans-serif">Missing token. Open the link printed by the server.</p>';
     return;
   }
 
@@ -38,8 +38,8 @@
   const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
   let ws;
   let sourceConnected = false;
-  const cards = new Map(); // id -> card element
-  let activeId = null; // id do card que está "Analisando…" agora — é o que o botão Parar afeta
+  const cards = new Map();
+  let activeId = null;
   let toastTimer = null;
   let sequenceId = null;
   let sequencePageCount = 0;
@@ -50,22 +50,14 @@
 
   function updateMemoryStatus(count) {
     const total = Number(count) || 0;
-    memoryCount.textContent = `Histórico salvo · ${total} ${total === 1 ? 'análise' : 'análises'}`;
+    memoryCount.textContent = `History · ${total} result${total === 1 ? '' : 's'}`;
     clearMemory.disabled = total === 0;
   }
 
-  // Só um newline vira <br> como as pessoas esperam de um chat, não a regra
-  // rígida do Markdown puro (que exige duas quebras de linha).
   marked.setOptions({ breaks: true, gfm: true });
-  // Modelos costumam responder fórmulas em LaTeX ($...$ e $$...$$) — sem
-  // isso elas aparecem como texto cru com barras invertidas soltas.
-  // nonStandard: a regra padrão só reconhece o fechamento de "$...$" antes de
-  // espaço/pontuação específica — "$-5$)" (comum em intervalos matemáticos)
-  // ficava sem converter porque ")" não está nessa lista.
+
   marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
 
-  // O texto vem de uma IA — sanitiza antes de jogar como innerHTML (a imagem
-  // capturada pode conter texto malicioso que o modelo transcreve de volta).
   function renderMarkdown(rawText) {
     const html = marked.parse(rawText || '');
     return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
@@ -75,8 +67,6 @@
     container.querySelectorAll('pre code').forEach((block) => hljs.highlightElement(block));
   }
 
-  // Reparsear markdown inteiro a cada token chegaria a dezenas de vezes por
-  // segundo; agrupa tudo que chega no mesmo frame num único render.
   function scheduleRender(card) {
     if (card._renderPending) return;
     card._renderPending = true;
@@ -106,9 +96,9 @@
   function setConn(open) {
     statusText.textContent = open
       ? sourceConnected
-        ? 'Página A conectada'
-        : 'Aguardando Página A…'
-      : 'sem conexão com o servidor';
+        ? 'Screen connected'
+        : 'Waiting for screen…'
+      : 'Server offline';
     statusDot.classList.toggle('live', open && sourceConnected);
   }
 
@@ -142,20 +132,17 @@
   async function loadModels() {
     const savedModel = localStorage.getItem('preferred_model');
     const selectedModel = modelSelect.value || savedModel;
-    modelSelect.innerHTML = '<option>carregando…</option>';
+    modelSelect.innerHTML = '<option>Loading…</option>';
     try {
       const res = await fetch(`/api/models?token=${encodeURIComponent(token)}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'erro');
+      if (!res.ok) throw new Error(data.error || 'Request failed');
       const models = data.models || [];
       if (models.length === 0) {
-        modelSelect.innerHTML = '<option value="">nenhum modelo encontrado</option>';
+        modelSelect.innerHTML = '<option value="">No models found</option>';
         return;
       }
-      // Prioridade de ordenação:
-      // 1. Visão local (não é nuvem)
-      // 2. Visão em nuvem (:cloud)
-      // 3. Modelos sem visão
+
       models.sort((a, b) => {
         const scoreA = (a.isVision ? 2 : 0) + (a.isVision && !a.isCloud ? 1 : 0);
         const scoreB = (b.isVision ? 2 : 0) + (b.isVision && !b.isCloud ? 1 : 0);
@@ -175,9 +162,9 @@
         if (m.label) {
           opt.textContent = m.label;
         } else if (m.isVision) {
-          opt.textContent = m.isCloud ? `${m.name} (visão nuvem)` : `${m.name} (visão local)`;
+          opt.textContent = m.isCloud ? `${m.name} (cloud vision)` : `${m.name} (local vision)`;
         } else {
-          opt.textContent = m.isCloud ? `${m.name} (nuvem)` : m.name;
+          opt.textContent = m.isCloud ? `${m.name} (cloud)` : m.name;
         }
         modelSelect.appendChild(opt);
       }
@@ -189,7 +176,7 @@
         localStorage.setItem('preferred_model', modelSelect.value);
       }
     } catch (err) {
-      modelSelect.innerHTML = '<option value="">erro ao carregar modelos</option>';
+      modelSelect.innerHTML = '<option value="">Could not load models</option>';
     }
   }
 
@@ -198,21 +185,21 @@
       const res = await fetch(`/api/openai/status?token=${encodeURIComponent(token)}`);
       const status = await res.json();
       if (!status.installed) {
-        connectChatGPT.textContent = 'Codex ausente';
+        connectChatGPT.textContent = 'Codex missing';
         connectChatGPT.disabled = true;
       } else if (status.authenticated) {
-        connectChatGPT.textContent = 'ChatGPT conectado';
+        connectChatGPT.textContent = 'ChatGPT connected';
         connectChatGPT.disabled = false;
       } else if (status.loginInProgress) {
-        connectChatGPT.textContent = 'Conclua no navegador';
+        connectChatGPT.textContent = 'Finish in browser';
         connectChatGPT.disabled = true;
       } else {
-        connectChatGPT.textContent = 'Entrar ChatGPT';
+        connectChatGPT.textContent = 'Sign in to ChatGPT';
         connectChatGPT.disabled = false;
       }
       return status;
     } catch {
-      connectChatGPT.textContent = 'ChatGPT indisponível';
+      connectChatGPT.textContent = 'ChatGPT unavailable';
       connectChatGPT.disabled = true;
       return null;
     }
@@ -223,15 +210,15 @@
     try {
       const res = await fetch(`/api/openai/login?token=${encodeURIComponent(token)}`, { method: 'POST' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Não foi possível iniciar o login.');
-      if (data.alreadyConnected) return showToast('ChatGPT já está conectado.');
-      showToast('Conclua o login do ChatGPT no navegador.');
+      if (!res.ok) throw new Error(data.error || 'Could not start sign-in.');
+      if (data.alreadyConnected) return showToast('ChatGPT is already connected.');
+      showToast('Finish signing in to ChatGPT in your browser.');
       const startedAt = Date.now();
       const poll = setInterval(async () => {
         const status = await loadChatGPTStatus();
         if (status?.authenticated) {
           clearInterval(poll);
-          showToast('ChatGPT conectado. Modelos atualizados.');
+          showToast('ChatGPT connected. Models refreshed.');
           loadModels();
         } else if (Date.now() - startedAt > 180_000) {
           clearInterval(poll);
@@ -249,15 +236,15 @@
     card.className = 'card';
     card.innerHTML = `
       <div class="card-top">
-        <img class="thumb" alt="Captura — toque para copiar" role="button" tabindex="0"
-          title="Toque para copiar a imagem" />
+        <img class="thumb" alt="Tap to copy capture" role="button" tabindex="0"
+          title="Tap to copy image" />
         <div class="meta">
           <div class="model"></div>
           <div class="time"></div>
         </div>
         <div class="card-actions">
-          <button class="download" disabled title="Baixar foto">⇩</button>
-          <button class="del" title="Ocultar desta tela">🗑</button>
+          <button class="download" disabled title="Download image">⇩</button>
+          <button class="del" title="Hide result">🗑</button>
         </div>
       </div>
       <div class="prompt"></div>
@@ -267,8 +254,7 @@
     card.querySelector('.del').addEventListener('click', () => {
       card.remove();
       cards.delete(id);
-      // Avisa o servidor: se ainda estava na fila, tira de lá; se era o que
-      // estava rodando agora, aborta e deixa a fila seguir pro próximo.
+
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'cancel', id }));
       }
@@ -292,8 +278,8 @@
     card.querySelector('.thumb').src = image;
     card.querySelector('.model').textContent = modelSelect.value;
     card.querySelector('.time').textContent = new Date().toLocaleTimeString();
-    card.querySelector('.prompt').textContent = promptInput.value || '(sem prompt)';
-    card.querySelector('.card-status').textContent = 'Capturado — entrando na fila…';
+    card.querySelector('.prompt').textContent = promptInput.value || '(no prompt)';
+    card.querySelector('.card-status').textContent = 'Captured · joining queue…';
     cards.set(id, card);
     lastPreviewImg.src = image;
     lastPreviewImg.dataset.captureId = id;
@@ -305,8 +291,8 @@
     discardSequenceBtn.disabled = sequencePageCount === 0;
     addPageBtn.disabled = sequencePageCount >= 6;
     sequenceStatus.textContent = sequencePageCount
-      ? (sequencePageCount >= 6 ? 'Limite de 6 páginas atingido. Analise a sequência ou descarte-a.' : `${sequencePageCount} ${sequencePageCount === 1 ? 'página adicionada' : 'páginas adicionadas'} — role e adicione a próxima.`)
-      : 'Sequência vazia';
+      ? (sequencePageCount >= 6 ? 'Six pages added. Analyze or discard them to continue.' : `Pages added: ${sequencePageCount}. Scroll and add the next page.`)
+      : 'No pages added';
   }
 
   function onSequenceUpdated(msg) {
@@ -314,7 +300,7 @@
     sequencePages.innerHTML = '';
     (msg.thumbs || []).forEach((src, index) => {
       const image = document.createElement('img');
-      image.src = src; image.alt = `Página ${index + 1}`; sequencePages.append(image);
+      image.src = src; image.alt = `Page ${index + 1}`; sequencePages.append(image);
     });
     updateSequenceControls();
   }
@@ -329,20 +315,20 @@
     card._imageUrl = historyImageUrl(entry.id);
     card._rawText = entry.answer || '';
     card.querySelector('.thumb').src = card._imageUrl;
-    card.querySelector('.model').textContent = entry.model || '(modelo não informado)';
+    card.querySelector('.model').textContent = entry.model || '(unknown model)';
     card.querySelector('.time').textContent = new Date(entry.at).toLocaleString();
-    card.querySelector('.prompt').textContent = entry.prompt || '(sem prompt)';
-    card.querySelector('.card-status').textContent = 'Salvo no histórico';
+    card.querySelector('.prompt').textContent = entry.prompt || '(no prompt)';
+    card.querySelector('.card-status').textContent = 'Saved to history';
     card.querySelector('.download').disabled = false;
     (entry.images || []).slice(1).forEach(({ index }) => {
       const image = document.createElement('img');
       image.className = 'thumb';
       image.src = historyImageUrl(entry.id, index);
-      image.alt = `Página ${index + 1} — toque para copiar`;
+      image.alt = `Page ${index + 1} · tap to copy`;
       image.addEventListener('click', () => copyCaptureImage(image.src, image.src, image));
       card.querySelector('.card-top').insertBefore(image, card.querySelector('.card-actions'));
       const download = document.createElement('button');
-      download.className = 'download'; download.title = `Baixar página ${index + 1}`; download.textContent = `⇩${index + 1}`;
+      download.className = 'download'; download.title = `Download page ${index + 1}`; download.textContent = `⇩${index + 1}`;
       download.addEventListener('click', () => downloadCapture(entry.id, index));
       card.querySelector('.card-actions').prepend(download);
     });
@@ -353,7 +339,7 @@
   async function loadHistory() {
     const res = await fetch(`/api/history?token=${encodeURIComponent(token)}`);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'falha ao carregar o histórico');
+    if (!res.ok) throw new Error(data.error || 'Could not load history');
     updateMemoryStatus(data.count);
     [...(data.entries || [])].reverse().forEach(addHistoryCard);
   }
@@ -362,7 +348,7 @@
     const card = cards.get(id);
     if (!card) return;
     card.querySelector('.card-status').textContent =
-      position === 1 ? 'Próxima da fila…' : `Na fila (${position}/${total})`;
+      position === 1 ? 'Next in queue…' : `Queued (${position}/${total})`;
   }
 
   function onAnalyzing(id) {
@@ -370,16 +356,16 @@
     updateStopButton();
     const card = cards.get(id);
     if (!card) return;
-    card.querySelector('.card-status').textContent = 'Analisando…';
+    card.querySelector('.card-status').textContent = 'Analyzing…';
   }
 
   function onRetry(id, nextAttempt, maxAttempts, delayMs, message) {
     const card = cards.get(id);
     if (!card) return;
-    const espera = delayMs ? ` em ${Math.round(delayMs / 1000)}s` : '';
-    const desc = message || 'Servidor ocupado — tentando de novo';
+    const waitTime = delayMs ? ` in ${Math.round(delayMs / 1000)}s` : '';
+    const desc = message || 'Server busy · retrying';
     card.querySelector('.card-status').textContent =
-      `${desc}${espera} (${nextAttempt}/${maxAttempts})…`;
+      `${desc}${waitTime} (${nextAttempt}/${maxAttempts})…`;
   }
 
   function onToken(id, text) {
@@ -397,8 +383,7 @@
     if (!card) return;
     card._imageUrl = historyImageUrl(id);
     card.querySelector('.download').disabled = false;
-    // Render final e imediato (não agendado) — garante que o texto completo
-    // apareça formatado mesmo que o último frame agendado ainda não tenha rodado.
+
     renderCardNow(card);
     const statusEl = card.querySelector('.card-status');
     if (!timing) {
@@ -406,7 +391,7 @@
       return;
     }
     const parts = [`${(timing.totalMs / 1000).toFixed(1)}s`];
-    if (timing.imageMs) parts.push(`imagem ${(timing.imageMs / 1000).toFixed(1)}s`);
+    if (timing.imageMs) parts.push(`image ${(timing.imageMs / 1000).toFixed(1)}s`);
     if (timing.tokensPerSec) parts.push(`${timing.tokensPerSec} tok/s`);
     statusEl.textContent = parts.join(' · ');
     statusEl.classList.add('timing');
@@ -423,14 +408,12 @@
     }
   }
 
-  // Servidor confirmando que abortou a análise (botão Parar, ou o card foi
-  // apagado enquanto estava rodando). Mantém o que já tinha sido gerado.
   function onStopped(id) {
     if (id === activeId) { activeId = null; updateStopButton(); }
     const card = cards.get(id);
     if (!card) return;
     renderCardNow(card);
-    card.querySelector('.card-status').textContent = '⏹ Interrompido';
+    card.querySelector('.card-status').textContent = 'Stopped';
   }
 
   function showToast(message, isError) {
@@ -453,15 +436,12 @@
   function downloadCapture(id, pageIndex = 0) {
     const link = document.createElement('a');
     link.href = historyImageUrl(id, pageIndex);
-    link.download = `captura-${id}-${pageIndex + 1}.png`;
+    link.download = `capture-${id}-${pageIndex + 1}.png`;
     document.body.append(link);
     link.click();
     link.remove();
   }
 
-  // A escrita de imagens no clipboard aceita PNG de forma consistente. A
-  // captura enviada à IA pode ter outro formato, então normalizamos antes de
-  // copiar sem reduzir suas dimensões.
   async function toPng(blob) {
     if (blob.type === 'image/png') return blob;
 
@@ -473,40 +453,35 @@
     bitmap.close();
 
     return new Promise((resolve, reject) => {
-      canvas.toBlob((png) => png ? resolve(png) : reject(new Error('Não foi possível converter a imagem.')), 'image/png');
+      canvas.toBlob((png) => png ? resolve(png) : reject(new Error('Could not convert image.')), 'image/png');
     });
   }
 
   async function copyCaptureImage(imageUrl, thumbSrc, trigger) {
     if (!HistoryUtils.canCopyImage(imageUrl, trigger.classList.contains('copying'))) return;
     trigger.classList.add('copying');
-    showToast('Copiando imagem…');
+    showToast('Copying image…');
 
     try {
       if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-        throw new Error('clipboard indisponível');
+        throw new Error('Clipboard unavailable');
       }
-      // O write começa ainda dentro do gesto de toque. Passar uma Promise ao
-      // ClipboardItem evita que Safari/Chrome percam a autorização enquanto a
-      // imagem completa é baixada e convertida.
+
       const png = fetch(imageUrl).then(async (res) => {
-        if (!res.ok) throw new Error('imagem não disponível');
+        if (!res.ok) throw new Error('Image unavailable');
         return toPng(await res.blob());
       });
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-      showToast('Imagem copiada ✓');
+      showToast('Image copied');
     } catch (err) {
-      // Navegadores móveis bloqueiam a API de clipboard em páginas HTTP da
-      // rede local. Nesse caso abrimos a imagem cheia: pressionar e segurar
-      // oferece a ação "Copiar imagem" do próprio navegador.
+
       openLightbox(imageUrl, thumbSrc);
-      showToast('Pressione e segure a imagem para copiar', true);
+      showToast('Press and hold the image to copy', true);
     } finally {
       trigger.classList.remove('copying');
     }
   }
 
-  // Mostra a miniatura na hora e troca pela imagem cheia quando ela chega.
   function openLightbox(imageUrl, thumbSrc) {
     lightboxImg.src = thumbSrc;
     lightbox.classList.remove('hidden');
@@ -528,7 +503,7 @@
   });
 
   addPageBtn.addEventListener('click', () => {
-    if (!sourceConnected || !modelSelect.value) return showToast('Conecte a Página A e selecione um modelo', true);
+    if (!sourceConnected || !modelSelect.value) return showToast('Connect a screen and select a model', true);
     sequenceId ||= `seq-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     ws.send(JSON.stringify({ type: 'sequence-add', id: `${sequenceId}-${sequencePageCount + 1}`, sequenceId, maxDim: Number(qualitySelect.value) }));
   });
@@ -547,11 +522,11 @@
 
   captureBtn.addEventListener('click', () => {
     if (!sourceConnected) {
-      alert('Página A não está conectada. Abra a extensão no PC e compartilhe a tela.');
+      alert('Open the extension on your computer and share your screen.');
       return;
     }
     if (!modelSelect.value) {
-      alert('Selecione um modelo.');
+      alert('Select a model.');
       return;
     }
     const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
@@ -566,7 +541,7 @@
 
   clearAll.addEventListener('click', () => {
     if (stack.children.length === 0) return;
-    if (confirm('Apagar os cards? A memória da IA será mantida.')) {
+    if (confirm('Hide all results? Saved history stays available.')) {
       stack.innerHTML = '';
       cards.clear();
       if (ws && ws.readyState === WebSocket.OPEN) {
@@ -578,18 +553,18 @@
   });
 
   clearMemory.addEventListener('click', async () => {
-    if (!confirm('Apagar definitivamente todas as fotos, prompts e respostas? Isso não pode ser desfeito.')) return;
+    if (!confirm('Permanently delete all images, prompts and answers? This cannot be undone.')) return;
     clearMemory.disabled = true;
     try {
       const res = await fetch(`/api/history?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('falha ao apagar');
+      if (!res.ok) throw new Error('Delete failed');
       updateMemoryStatus(0);
       stack.innerHTML = '';
       cards.clear();
-      showToast('Histórico apagado');
+      showToast('History deleted');
     } catch {
       clearMemory.disabled = false;
-      showToast('Não foi possível apagar o histórico', true);
+      showToast('Could not delete history', true);
     }
   });
 
@@ -603,7 +578,6 @@
   refreshModels.addEventListener('click', loadModels);
   connectChatGPT.addEventListener('click', connectWithChatGPT);
 
-  // Deixa o modelo já carregado na RAM antes da primeira captura.
   function preload() {
     if (!modelSelect.value) return;
     fetch(`/api/preload?token=${encodeURIComponent(token)}`, {
@@ -621,6 +595,6 @@
 
   loadChatGPTStatus();
   loadModels().then(preload);
-  loadHistory().catch(() => showToast('Não foi possível carregar o histórico', true));
+  loadHistory().catch(() => showToast('Could not load history', true));
   connectWS();
 })();

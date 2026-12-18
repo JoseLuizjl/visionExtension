@@ -16,8 +16,7 @@ html, body {
   flex-direction: column;
   color: #eee;
   box-sizing: border-box;
-  /* A janela inteira arrasta por padrão — as áreas interativas (fechar,
-     conteúdo pra selecionar texto) marcam "no-drag" abaixo. */
+
   -webkit-app-region: drag;
   user-select: none;
 }
@@ -193,3 +192,9 @@ html, body {
   border-top: 1px solid #2f2f34;
   margin: 0.8em 0;
 }
+
+.card {background:#141c29;border:1px solid #455471;border-radius:14px}
+.titlebar {background:#1d283a;border-bottom:1px solid #35435a}
+.title {color:#ffbf76;letter-spacing:.04em}
+.status {color:#c4d3eb}
+#closeBtn:focus-visible {outline:2px solid #ffbf76}
